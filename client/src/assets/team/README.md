@@ -6,7 +6,7 @@ matches the entry in `client/src/data/team.ts`:
 | File                   | Person           |
 | ---------------------- | ---------------- |
 | `blake-gale.webp`      | Blake Gale       |
-| `gyle.webp`            | Gyle             |
+| `gyle.webp`            | Gyle Gale        |
 | `james.webp`           | James            |
 | `lordan.webp`          | Lordan           |
 | `shirley.webp`         | Shirley          |

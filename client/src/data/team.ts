@@ -24,7 +24,7 @@ export interface TeamMember {
 }
 
 export const team: TeamMember[] = [
-  { slug: 'gyle',            name: 'Gyle',           role: 'CFO' },
+  { slug: 'gyle',            name: 'Gyle Gale',      role: 'CFO' },
   { slug: 'blake-gale',      name: 'Blake Gale',     role: 'Founder & CEO' },
   { slug: 'trevar-gale',     name: 'Trevar Gale',    role: 'Account Executive' },
   { slug: 'james',           name: 'James',          role: 'Senior Amazon Expert' },
