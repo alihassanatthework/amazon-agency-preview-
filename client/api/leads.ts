@@ -1,7 +1,8 @@
-import { ok, fail, invalid, readBody } from './_lib/http.js';
+import { ok, fail, invalid, readBody, clientIp } from './_lib/http.js';
 import type { ApiRequest, ApiResponse } from './_lib/http.js';
 import { validateLead, looksAutomated } from './_lib/validate.js';
 import { send, isConfigured } from './_lib/notify.js';
+import { rateLimit } from './_lib/ratelimit.js';
 import { asText, asHtml, humanLabel, humanValue, humanTime } from './_lib/format.js';
 import type { Section } from './_lib/format.js';
 
@@ -29,6 +30,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   const { errors, value } = validateLead(body);
   if (Object.keys(errors).length) return invalid(res, errors);
+
+  // Counted after validation so a malformed post does not spend a real
+  // visitor's allowance, and before send() so a refusal costs no mail quota.
+  const limit = rateLimit(clientIp(req));
+  if (limit.limited) {
+    res.setHeader('Retry-After', String(limit.retryAfter));
+    return fail(res, 429, 'RATE_LIMITED',
+      'That is more submissions than we accept in one go. Please wait a few minutes, or call us on 801-822-9732.');
+  }
 
   if (!isConfigured()) {
     return fail(res, 503, 'NOTIFY_UNCONFIGURED',
