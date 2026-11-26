@@ -54,8 +54,15 @@ export function Seo({ route, title, description, noindex, schema }: Props) {
     if (!link) { link = document.createElement('link'); link.rel = 'canonical'; document.head.appendChild(link); }
     link.href = url;
 
+    /* Also clears any block the prerender step baked into the document
+       (scripts/prerender.mjs), so a prerendered route ends up with one
+       graph rather than the static copy plus this one. They hold the same
+       data; two identical blocks only give a validator something to
+       complain about. */
     const id = 'blazon-schema';
     document.getElementById(id)?.remove();
+    document.head.querySelectorAll('script[type="application/ld+json"]')
+      .forEach((n) => n.remove());
     if (schema) {
       const s = document.createElement('script');
       s.id = id; s.type = 'application/ld+json';
