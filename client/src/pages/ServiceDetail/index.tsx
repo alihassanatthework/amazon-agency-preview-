@@ -10,6 +10,10 @@ import { Card } from '../../components/common/Card';
 import { ArrowRight } from '../../components/ui/Icon';
 import { services } from '../../data/services';
 import { testimonials } from '../../data/testimonials';
+import { site } from '../../data/site';
+
+/** Absolute origin for schema @ids, matching components/common/Seo. */
+const ORIGIN = 'https://www.blazonpros.com';
 import NotFound from '../NotFound';
 
 const PROBLEM_COPY: Record<string, string> = {
@@ -52,8 +56,27 @@ export default function ServiceDetail() {
         description={group.summary}
         schema={{
           '@context': 'https://schema.org', '@type': 'Service',
-          serviceType: group.title, provider: { '@type': 'Organization', name: 'BLAZON' },
+          '@id': `${ORIGIN}/services/${group.slug}#service`,
+          url: `${ORIGIN}/services/${group.slug}`,
+          name: group.title, serviceType: group.title,
+          provider: {
+            '@type': 'Organization', name: 'BLAZON', url: ORIGIN,
+            telephone: site.phone, areaServed: 'US',
+          },
           areaServed: 'US', description: group.summary,
+          /* Every named service and, where written, what it involves. A
+             reviewer checking whether this site actually advertises the
+             category can read the offering without parsing the page. */
+          hasOfferCatalog: {
+            '@type': 'OfferCatalog', name: `${group.title} — services included`,
+            itemListElement: group.items.map((it, i) => ({
+              '@type': 'Offer', position: i + 1,
+              itemOffered: {
+                '@type': 'Service', name: it.name,
+                ...(it.description ? { description: it.description } : {}),
+              },
+            })),
+          },
         }}
       />
       <PageHero eyebrow="Services" headline={[group.title]} lead={group.summary}>

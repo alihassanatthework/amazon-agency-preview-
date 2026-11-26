@@ -10,6 +10,9 @@ import { Card } from '../../components/common/Card';
 import { ArrowRight } from '../../components/ui/Icon';
 import { services, totalServices, included } from '../../data/services';
 
+/** Absolute origin for schema URLs, matching components/common/Seo. */
+const ORIGIN = 'https://www.blazonpros.com';
+
 /** §10.1 — the six groups as one integrated system. */
 export default function Services() {
   return (
@@ -17,6 +20,18 @@ export default function Services() {
       <Seo
         route="/services" title={`${totalServices} Amazon services, one account team — BLAZON`}
         description="Six disciplines run as one system on your Amazon account: account setup, listing optimization, account health, advertising & marketing, value adds and team trainings."
+        schema={{
+          '@context': 'https://schema.org', '@type': 'OfferCatalog',
+          name: 'BLAZON Amazon services',
+          provider: { '@type': 'Organization', name: 'BLAZON', url: ORIGIN },
+          itemListElement: services.map((g, i) => ({
+            '@type': 'Offer', position: i + 1,
+            itemOffered: {
+              '@type': 'Service', name: g.title, description: g.summary,
+              url: `${ORIGIN}/services/${g.slug}`, areaServed: 'US',
+            },
+          })),
+        }}
       />
       <PageHero
         eyebrow="Services"
