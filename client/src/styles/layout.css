@@ -170,10 +170,15 @@ html:not(.motion-on) .drawer__links a { opacity: 1; transform: none; }
 }
 @media (hover: hover) and (pointer: fine) { .footer__legal a:hover { color: var(--bone); } }
 .footer__copy { margin: 0 0 0 auto; }
+/* The Amazon SPN listing. Underlined because it is the one link in this row a
+   reviewer is meant to follow; the rest are housekeeping. */
+.footer__credential { margin: 0; }
+.footer__credential a { text-decoration: underline; text-underline-offset: 2px; }
 
 @media (max-width: 1279px) {
   .footer__upper { grid-template-columns: 1fr 1fr; row-gap: var(--space-7); }
   .footer__copy { margin-left: 0; width: 100%; }
+  .footer__credential { width: 100%; }
 }
 @media (max-width: 767px) {
   .footer__upper { grid-template-columns: 1fr; row-gap: var(--space-4); }

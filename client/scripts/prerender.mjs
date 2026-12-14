@@ -46,7 +46,11 @@ async function loadServices() {
     server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent',
   });
   try {
-    return await server.ssrLoadModule('/src/data/services.ts');
+    const [services, site] = await Promise.all([
+      server.ssrLoadModule('/src/data/services.ts'),
+      server.ssrLoadModule('/src/data/site.ts'),
+    ]);
+    return { ...services, site: site.site, spn: site.spn };
   } finally {
     await server.close();
   }
@@ -78,14 +82,14 @@ function render(shell, injected) {
     .replace('</head>', `  ${injected}\n  </head>`);
 }
 
-const serviceSchema = (g) => ({
+const serviceSchema = (g, site, spn) => ({
   '@context': 'https://schema.org', '@type': 'Service',
   '@id': `${ORIGIN}/services/${g.slug}#service`,
   url: `${ORIGIN}/services/${g.slug}`,
   name: g.title, serviceType: g.title,
   provider: {
     '@type': 'Organization', name: 'BLAZON', url: ORIGIN,
-    telephone: '801-822-9732', areaServed: 'US',
+    telephone: site.phone, areaServed: 'US', sameAs: [spn.url],
   },
   areaServed: 'US', description: g.summary,
   hasOfferCatalog: {
@@ -102,7 +106,7 @@ const serviceSchema = (g) => ({
 
 async function main() {
   const shell = await readFile(resolve(dist, 'index.html'), 'utf8');
-  const { services, totalServices } = await loadServices();
+  const { services, totalServices, site, spn } = await loadServices();
 
   const pages = [
     {
@@ -112,7 +116,7 @@ async function main() {
       schema: {
         '@context': 'https://schema.org', '@type': 'OfferCatalog',
         name: 'BLAZON Amazon services',
-        provider: { '@type': 'Organization', name: 'BLAZON', url: ORIGIN },
+        provider: { '@type': 'Organization', name: 'BLAZON', url: ORIGIN, sameAs: [spn.url] },
         itemListElement: services.map((g, i) => ({
           '@type': 'Offer', position: i + 1,
           itemOffered: {
@@ -126,7 +130,7 @@ async function main() {
       path: `/services/${g.slug}`,
       title: `${g.title} — BLAZON`,
       description: g.summary,
-      schema: serviceSchema(g),
+      schema: serviceSchema(g, site, spn),
     })),
   ];
 

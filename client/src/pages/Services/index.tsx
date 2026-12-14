@@ -9,6 +9,7 @@ import { Seo } from '../../components/common/Seo';
 import { Card } from '../../components/common/Card';
 import { ArrowRight } from '../../components/ui/Icon';
 import { services, totalServices, included } from '../../data/services';
+import { spn } from '../../data/site';
 
 /** Absolute origin for schema URLs, matching components/common/Seo. */
 const ORIGIN = 'https://www.blazonpros.com';
@@ -23,7 +24,7 @@ export default function Services() {
         schema={{
           '@context': 'https://schema.org', '@type': 'OfferCatalog',
           name: 'BLAZON Amazon services',
-          provider: { '@type': 'Organization', name: 'BLAZON', url: ORIGIN },
+          provider: { '@type': 'Organization', name: 'BLAZON', url: ORIGIN, sameAs: [spn.url] },
           itemListElement: services.map((g, i) => ({
             '@type': 'Offer', position: i + 1,
             itemOffered: {

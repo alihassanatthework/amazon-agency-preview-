@@ -10,7 +10,7 @@ import { Card } from '../../components/common/Card';
 import { ArrowRight } from '../../components/ui/Icon';
 import { services } from '../../data/services';
 import { testimonials } from '../../data/testimonials';
-import { site } from '../../data/site';
+import { site, spn } from '../../data/site';
 
 /** Absolute origin for schema @ids, matching components/common/Seo. */
 const ORIGIN = 'https://www.blazonpros.com';
@@ -60,7 +60,7 @@ export default function ServiceDetail() {
           url: `${ORIGIN}/services/${group.slug}`,
           name: group.title, serviceType: group.title,
           provider: {
-            '@type': 'Organization', name: 'BLAZON', url: ORIGIN,
+            '@type': 'Organization', name: 'BLAZON', url: ORIGIN, sameAs: [spn.url],
             telephone: site.phone, areaServed: 'US',
           },
           areaServed: 'US', description: group.summary,

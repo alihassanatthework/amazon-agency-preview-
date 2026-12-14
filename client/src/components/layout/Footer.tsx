@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Reveal, RevealGroup, LineDraw } from '../../motion';
 import { Logo } from './Logo';
 import { ArrowRight } from '../ui/Icon';
-import { serviceNav, site } from '../../data/site';
+import { serviceNav, site, spn } from '../../data/site';
 
 const COMPANY = [
   { to: '/about', label: 'About' }, { to: '/team', label: 'Team' },
@@ -89,6 +89,14 @@ export function Footer() {
                 'blazon:consent-open' event that nothing listened for — a dead
                 control on every page. See pages/Legal (cookie policy). */}
           </nav>
+          {/* A listing, not an endorsement — see `spn` in data/site. It sits
+              directly above the disclaimer on purpose: a reviewer reads both. */}
+          <p className="footer__credential">
+            <a href={spn.url} target="_blank" rel="noopener noreferrer">
+              {spn.label}
+            </a>{' '}
+            — {spn.category}, {spn.region}.
+          </p>
           {/* §22 Q-08 — this disclaimer is required. */}
           <p className="footer__copy">
             © {new Date().getFullYear()} BLAZON LLC. {site.disclaimer}
