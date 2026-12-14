@@ -2,8 +2,8 @@
 export const site = {
   name: 'BLAZON',
   domain: 'blazonpros.com',
-  phone: '801-822-9732',
-  phoneHref: 'tel:+18018229732',
+  phone: '801-367-3498',
+  phoneHref: 'tel:+18013673498',
   email: 'blakegale@blazonpros.com',
   hours: 'Monday to Friday, 9am–5pm Mountain Time',
   founder: 'Blake Gale',

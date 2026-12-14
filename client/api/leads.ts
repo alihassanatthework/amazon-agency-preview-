@@ -37,12 +37,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
   if (limit.limited) {
     res.setHeader('Retry-After', String(limit.retryAfter));
     return fail(res, 429, 'RATE_LIMITED',
-      'That is more submissions than we accept in one go. Please wait a few minutes, or call us on 801-822-9732.');
+      'That is more submissions than we accept in one go. Please wait a few minutes, or call us on 801-367-3498.');
   }
 
   if (!isConfigured()) {
     return fail(res, 503, 'NOTIFY_UNCONFIGURED',
-      'We could not send that just now. Your answers are saved — try again, or call us on 801-822-9732.');
+      'We could not send that just now. Your answers are saved — try again, or call us on 801-367-3498.');
   }
 
   const who = [value.firstName, value.lastName].filter(Boolean).join(' ');
@@ -106,7 +106,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   if (delivery.status !== 'sent') {
     return fail(res, 502, 'NOTIFY_FAILED',
-      'We could not send that just now. Your answers are saved — try again, or call us on 801-822-9732.');
+      'We could not send that just now. Your answers are saved — try again, or call us on 801-367-3498.');
   }
 
   return ok(res, { received: true });

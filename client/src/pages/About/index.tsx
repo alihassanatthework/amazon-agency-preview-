@@ -4,7 +4,7 @@ import { SectionHeader } from '../../components/layout/SectionHeader';
 import { PageHero } from '../../components/layout/PageHero';
 import { CtaSection } from '../../components/common/CtaSection';
 import { Seo } from '../../components/common/Seo';
-import { site } from '../../data/site';
+import { site, spn } from '../../data/site';
 import { AVG_MONTHS, BRANDS_CURRENT, SPECIALIST_YEARS, YEARS } from '../../data/figures';
 import { TEAM_SIZE } from '../../data/team';
 
@@ -26,7 +26,7 @@ export default function About() {
         schema={{
           '@context': 'https://schema.org', '@type': 'Organization',
           name: 'BLAZON', url: 'https://www.blazonpros.com', telephone: site.phone,
-          areaServed: 'US', description: site.mission,
+          areaServed: 'US', description: site.mission, sameAs: [spn.url],
         }}
       />
       <PageHero
@@ -56,7 +56,7 @@ export default function About() {
         <Container>
           <SectionHeader
             eyebrow="By the numbers"
-            headline={['Eight years. A hundred brands.']}
+            headline={['Nine years. A hundred brands.']}
             lead="Verified from our own client reporting. We don’t publish an aggregate revenue figure we can’t substantiate."
           />
           <RevealGroup className="stats__row" stagger={90}>

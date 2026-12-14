@@ -20,8 +20,8 @@ export const BRANDS_CURRENT = 100;
 /** Brands worked with over the company's life. Band: "250+ Brands Worked With". */
 export const BRANDS_TOTAL = 250;
 
-/** Company age. Band: "8+ Years in Business". */
-export const YEARS = 8;
+/** Company age. Band: "9+ Years in Business". */
+export const YEARS = 9;
 
 /**
  * Combined Amazon experience across the team, in years.
