@@ -19,12 +19,23 @@ import { site } from '../../data/site';
  *                record ip_address, and leads also records user_agent - note
  *                that path is not part of the Vercel deployment, which emails
  *                submissions and retains neither)
- *   retention  — there is no scheduled deletion anywhere in server/, so
- *                "until you ask" is the literal behaviour, not a promise
+ *   retention  — there is no scheduled deletion anywhere in server/, and the
+ *                Vercel deployment emails submissions rather than storing
+ *                them. The stated 24-month limit is therefore an operational
+ *                commitment someone has to honour by clearing the mailbox,
+ *                not something this code enforces. The policy text says so
+ *                outright rather than implying a timer that does not exist.
+ *                Amazon's Solution Provider requirements ask for a stated
+ *                retention period, which is why a number now appears at all.
  *   processors — Vercel (hosting), Resend (api/_lib/notify.ts), Google Fonts
  *                (index.html, which discloses visitor IPs to Google)
  *   cookies    — none set by this site; the audit form keeps a draft in
  *                sessionStorage under 'blazon:get-started'
+ *
+ * The "If something goes wrong" block states notification within 24 hours.
+ * That is the answer Amazon's Risk Management and Incident Response Plan
+ * question 1.6 requires, and the Solution Provider Portal answer must match
+ * it word for word — a reviewer compares the two.
  *
  * NEEDS CONFIRMATION BEFORE THIS IS RELIED ON COMMERCIALLY:
  *   · registered postal address — none exists anywhere in the project
@@ -33,7 +44,7 @@ import { site } from '../../data/site';
  *   · review by counsel — this is an accurate description of system behaviour,
  *     which is not the same thing as legal advice
  */
-const UPDATED = '27 October 2026';
+const UPDATED = '14 December 2026';
 
 interface Block { heading: string; body: ReactNode }
 interface Doc { title: string; intro: ReactNode; blocks: Block[] }
@@ -139,12 +150,38 @@ const PRIVACY: Doc = {
     {
       heading: 'How long we keep it',
       body: (
-        <p className="body">
-          We keep enquiry and audit-request records for as long as we may need them to
-          answer you and to keep an account of our own business. We do not operate an
-          automatic deletion schedule, so in practice your details stay with us until you
-          ask us to remove them — which you can do at any time, and we will.
-        </p>
+        <>
+          <p className="body">
+            We keep enquiry and audit-request records for up to 24 months from your last
+            contact with us, and then delete them. If you ask us to remove them sooner we
+            will, at any time.
+          </p>
+          <p className="body">
+            We will say plainly how that works, because it matters: submissions reach us
+            by email rather than being held in a database, so the 24-month limit is a
+            commitment we keep by hand rather than something a server enforces on a timer.
+            We would rather tell you that than imply an automation we do not run.
+          </p>
+        </>
+      ),
+    },
+    {
+      heading: 'If something goes wrong',
+      body: (
+        <>
+          <p className="body">
+            If we become aware of a security incident affecting data you have given us, or
+            data belonging to a client account we manage, we will notify the affected party
+            within 24 hours of discovering it. Where the incident involves an Amazon
+            selling account or data obtained through Amazon, we will notify Amazon within
+            the same 24 hours.
+          </p>
+          <p className="body">
+            The notice will say what we know at the time, what we do not yet know, and what
+            we are doing about it. We would rather send an incomplete notice inside 24
+            hours than a tidy one late.
+          </p>
+        </>
       ),
     },
     {
