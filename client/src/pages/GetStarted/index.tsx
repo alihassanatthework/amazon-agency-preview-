@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import { Reveal } from '../../motion';
+import { Reveal, RevealGroup } from '../../motion';
 import { Section, Container } from '../../components/layout/Section';
 import { Seo } from '../../components/common/Seo';
 import { Card } from '../../components/common/Card';
@@ -9,20 +10,37 @@ import { site } from '../../data/site';
 import { postLead } from '../../services/api';
 
 /**
- * §11.2 — the primary conversion. Step 1 branches on "Are you already selling
- * on Amazon?", routing to BLAZON's two existing offers: the Free Basic Audit
- * for brands already selling, and the Free Store Start-up Training Session for
- * brands that are not. This is BLAZON's own segmentation, not an invented flow.
+ * §11.2 — the primary conversion.
+ *
+ * This was a five-step wizard. It asked for selling status, then business
+ * details, then account details, then three separate free-text boxes, then
+ * contact details — five gates, most of them required, before anyone could
+ * submit. A prospect who had already decided to get in touch had to answer
+ * fourteen questions to do it, and the ones who gave up part way left nothing
+ * behind: an abandoned wizard sends no email, so a lead lost at step three is
+ * indistinguishable from a visitor who never started.
+ *
+ * It is now one page, like /contact. Four things are required — whether they
+ * sell on Amazon today, their name, their email, and consent — and everything
+ * else is optional context that helps us prepare but never blocks the send.
+ *
+ * What was dropped: the marketplace checkboxes, the Seller/Vendor Central
+ * question, the "where are you right now" stage question, and two of the three
+ * textareas. All of it is a better question on the call than on a form, and
+ * the 60-minute audit exists precisely to find those answers out. The API
+ * still accepts every one of those fields, so nothing server-side changed and
+ * the Express route is untouched; they simply arrive empty and drop out of the
+ * notification email, which already filters blanks.
+ *
+ * Revenue and SKU count are kept, optional, and shown only to brands already
+ * selling — they size the engagement before the call, which is why the privacy
+ * policy explains them by name.
  */
 type Selling = 'already_selling' | 'not_yet_selling' | '';
 
 const REVENUE = ['Under $10k', '$10k–$50k', '$50k–$250k', '$250k–$1M', '$1M+'];
 // Aligned to the pricing tiers so the answer maps straight onto a quote.
 const SKUS = ['1–5', '10–25', '26–100', '101–250', '251–500', '500+'];
-const MARKETS = ['US', 'CA', 'UK', 'EU', 'Other'];
-const PLATFORMS = [['seller_central', 'Seller Central'], ['vendor_central', 'Vendor Central'],
-                   ['both', 'Both'], ['none', 'Not yet selling']];
-const STAGE = ['No Amazon account yet', 'Account created, nothing listed', 'Selling elsewhere online'];
 
 const DRAFT_KEY = 'blazon:get-started';
 
@@ -42,12 +60,11 @@ const TRAINING_VALUE = [
 ];
 
 export default function GetStarted() {
-  const [step, setStep] = useState(0);
   const [values, setValues] = useState({
     sellingStatus: '' as Selling,
-    brandName: '', storeUrl: '', website: '', productCategory: '',
-    marketplaces: [] as string[], monthlyRevenueBand: '', skuCountBand: '',
-    platform: '', stage: '', primaryGoal: '', message: '', platformIssues: '',
+    brandName: '', storeUrl: '',
+    monthlyRevenueBand: '', skuCountBand: '',
+    message: '',
     firstName: '', lastName: '', email: '', phone: '', consent: false,
     hp: '',
   });
@@ -57,7 +74,7 @@ export default function GetStarted() {
   const liveRef = useRef<HTMLDivElement>(null);
   const startedAt = useRef(Date.now());
 
-  // A refresh should not lose progress.
+  // A refresh should not lose what has been typed.
   useEffect(() => {
     try {
       const raw = sessionStorage.getItem(DRAFT_KEY);
@@ -74,45 +91,37 @@ export default function GetStarted() {
   };
 
   const selling = values.sellingStatus === 'already_selling';
-  const steps = selling
-    ? ['Selling status', 'Your business', 'Your account', 'Goals & concerns', 'You']
-    : ['Selling status', 'Your business', 'Where you are', 'Goals & concerns', 'You'];
-  const total = values.sellingStatus ? steps.length : 5;
 
-  function validateStep(): Record<string, string> {
+  /**
+   * Mirrors api/_lib/validate.ts. Nothing optional is checked here, because a
+   * form that refuses to send over a field we do not need is the problem this
+   * page was rewritten to remove.
+   */
+  function validate(): Record<string, string> {
     const e: Record<string, string> = {};
-    const label = steps[step];
-    if (label === 'Selling status' && !values.sellingStatus) e.sellingStatus = 'Choose one to continue';
-    if (label === 'Your business' && !values.brandName.trim()) e.brandName = 'Enter your brand name';
-    if (label === 'Your account') {
-      if (!values.monthlyRevenueBand) e.monthlyRevenueBand = 'Select a revenue band';
-      if (!values.skuCountBand) e.skuCountBand = 'Select an approximate SKU count';
-      if (!values.platform) e.platform = 'Select your current setup';
+    if (!values.sellingStatus) e.sellingStatus = 'Choose one so we know what to prepare';
+    if (!values.firstName.trim()) e.firstName = 'Enter your first name';
+    if (!values.lastName.trim()) e.lastName = 'Enter your last name';
+    if (!values.email.trim()) e.email = 'Enter your work email address';
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(values.email.trim())) {
+      e.email = 'Enter a valid work email address';
     }
-    if (label === 'Where you are' && !values.stage) e.stage = 'Select where you are';
-    if (label === 'You') {
-      if (!values.firstName.trim()) e.firstName = 'Enter your first name';
-      if (!values.lastName.trim()) e.lastName = 'Enter your last name';
-      if (!values.email.trim()) e.email = 'Enter your work email address';
-      else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(values.email.trim())) e.email = 'Enter a valid work email address';
-      if (!values.consent) e.consent = 'Please accept the privacy policy to continue';
-    }
+    if (!values.consent) e.consent = 'Please accept the privacy policy to continue';
     return e;
   }
 
-  function next() {
-    const e = validateStep();
+  async function onSubmit(ev: FormEvent) {
+    ev.preventDefault();
+    if (status === 'sending') return;
+
+    const e = validate();
     setErrors(e);
     if (Object.keys(e).length) {
-      document.querySelector<HTMLElement>(`[name="${Object.keys(e)[0]}"]`)?.focus();
+      const first = Object.keys(e)[0];
+      document.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
       return;
     }
-    if (step < steps.length - 1) { setStep(step + 1); return; }
-    void submit();
-  }
 
-  async function submit() {
-    if (status === 'sending') return;
     setStatus('sending'); setBanner('');
     try {
       const res = await postLead({ ...values, elapsedMs: Date.now() - startedAt.current });
@@ -143,7 +152,7 @@ export default function GetStarted() {
         <Section surface="obsidian" size="emphasis" className="wizard">
           <div className="ember-gradient wizard__ember" aria-hidden="true" />
           <Container>
-            <div className="wizard__confirm form-card"  ref={liveRef} tabIndex={-1} role="status" aria-live="polite">
+            <div className="wizard__confirm form-card" ref={liveRef} tabIndex={-1} role="status" aria-live="polite">
               <span className="confirm__check" aria-hidden="true"><Check size={26} /></span>
               <h1 className="display-m">You’re booked in.</h1>
               <p className="body">
@@ -185,22 +194,28 @@ export default function GetStarted() {
                     : 'Find out what your account is leaving on the table.'}
                 </h1>
                 <p className="body-s wizard__lede">
-                  Tell us about you: your business, your goals, your concerns, and any
-                  issues with Amazon &amp; Walmart.
+                  Four quick questions and we’ll be in touch within one business day.
+                  Anything else you tell us just helps us arrive prepared.
                 </p>
               </Reveal>
 
-              <div className="wizard__progress" aria-hidden="true">
-                <span className="wizard__progress-fill" style={{ transform: `scaleX(${(step + 1) / total})` }} />
-              </div>
-              <p className="caption wizard__step-label" aria-live="polite">
-                Step {step + 1} of {total} · {steps[step]}
-              </p>
+              <Reveal className="form-card card">
+                <form onSubmit={onSubmit} noValidate>
+                  <div className="visually-hidden" role="alert" aria-live="assertive">
+                    {status === 'error' ? banner : ''}
+                  </div>
 
-              <div className="wizard__panel form-card"  key={step}>
-                {steps[step] === 'Selling status' && (
-                  <fieldset className={cls('sellingStatus')}>
-                    <legend className="field__label">Are you already selling on Amazon?</legend>
+                  {/* Honeypot — hidden from people, tempting to bots. */}
+                  <div className="visually-hidden" aria-hidden="true">
+                    <label htmlFor="hp">Company website</label>
+                    <input id="hp" name="hp" tabIndex={-1} autoComplete="off"
+                           value={values.hp} onChange={(e) => set('hp', e.target.value)} />
+                  </div>
+
+                  <fieldset className={`${cls('sellingStatus')} wizard__status`}>
+                    <legend className="field__label">
+                      Are you already selling on Amazon? <span className="field__req">(required)</span>
+                    </legend>
                     <div className="wizard__choices">
                       {[['already_selling', 'Yes — we’re selling on Amazon now'],
                         ['not_yet_selling', 'Not yet — we want to start']].map(([v, l]) => (
@@ -214,147 +229,84 @@ export default function GetStarted() {
                     </div>
                     {err('sellingStatus')}
                   </fieldset>
-                )}
 
-                {steps[step] === 'Your business' && (
-                  <div className="form-grid">
-                    <div className={`${cls('brandName')} form-grid__full`}>
-                      <label className="field__label" htmlFor="brandName">Brand name <span className="field__req">(required)</span></label>
-                      <input className="input" id="brandName" name="brandName" value={values.brandName}
-                             onChange={(e) => set('brandName', e.target.value)} />
-                      {err('brandName')}
-                    </div>
-                    <div className="field form-grid__full">
-                      <label className="field__label" htmlFor="storeUrl">
-                        {selling ? 'Storefront or website URL' : 'Website'}
-                      </label>
-                      <input className="input" id="storeUrl" name="storeUrl" value={values.storeUrl}
-                             onChange={(e) => set('storeUrl', e.target.value)} placeholder="https://" />
-                    </div>
-                    {selling ? (
-                      <fieldset className="field form-grid__full">
-                        <legend className="field__label">Which markets</legend>
-                        <div className="choice-row">
-                          {MARKETS.map((m) => (
-                            <label className="choice" key={m}>
-                              <input type="checkbox" checked={values.marketplaces.includes(m)}
-                                     onChange={(e) => set('marketplaces', e.target.checked
-                                       ? [...values.marketplaces, m]
-                                       : values.marketplaces.filter((x) => x !== m))} />
-                              <span>{m}</span>
-                            </label>
-                          ))}
-                        </div>
-                      </fieldset>
-                    ) : (
-                      <div className="field form-grid__full">
-                        <label className="field__label" htmlFor="productCategory">Product category</label>
-                        <input className="input" id="productCategory" name="productCategory"
-                               value={values.productCategory} onChange={(e) => set('productCategory', e.target.value)} />
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {steps[step] === 'Your account' && (
-                  <div className="form-grid">
-                    <div className={cls('monthlyRevenueBand')}>
-                      <label className="field__label" htmlFor="monthlyRevenueBand">Monthly Amazon revenue</label>
-                      <select className="select" id="monthlyRevenueBand" name="monthlyRevenueBand"
-                              value={values.monthlyRevenueBand} onChange={(e) => set('monthlyRevenueBand', e.target.value)}>
-                        <option value="">Select a range</option>
-                        {REVENUE.map((r) => <option key={r} value={r}>{r}</option>)}
-                      </select>
-                      {err('monthlyRevenueBand')}
-                    </div>
-                    <div className={cls('skuCountBand')}>
-                      <label className="field__label" htmlFor="skuCountBand">Approximate SKU count</label>
-                      <select className="select" id="skuCountBand" name="skuCountBand"
-                              value={values.skuCountBand} onChange={(e) => set('skuCountBand', e.target.value)}>
-                        <option value="">Select a range</option>
-                        {SKUS.map((s) => <option key={s} value={s}>{s}</option>)}
-                      </select>
-                      {err('skuCountBand')}
-                    </div>
-                    <fieldset className={`${cls('platform')} form-grid__full`}>
-                      <legend className="field__label">Current setup</legend>
-                      <div className="choice-row choice-row--wrap">
-                        {PLATFORMS.map(([v, l]) => (
-                          <label className="choice" key={v}>
-                            <input type="radio" name="platform" value={v} checked={values.platform === v}
-                                   onChange={() => set('platform', v)} />
-                            <span>{l}</span>
-                          </label>
-                        ))}
-                      </div>
-                      {err('platform')}
-                    </fieldset>
-                  </div>
-                )}
-
-                {steps[step] === 'Where you are' && (
-                  <fieldset className={cls('stage')}>
-                    <legend className="field__label">Where are you right now?</legend>
-                    <div className="wizard__choices">
-                      {STAGE.map((s) => (
-                        <label className={`wizard__big-choice${values.stage === s ? ' is-selected' : ''}`} key={s}>
-                          <input type="radio" name="stage" value={s} checked={values.stage === s}
-                                 onChange={() => set('stage', s)} />
-                          <span>{s}</span>
-                        </label>
-                      ))}
-                    </div>
-                    {err('stage')}
-                  </fieldset>
-                )}
-
-                {steps[step] === 'Goals & concerns' && (
-                  <div className="form-grid">
-                    <div className="field form-grid__full">
-                      <label className="field__label" htmlFor="primaryGoal">Goals</label>
-                      <input className="input" id="primaryGoal" name="primaryGoal" value={values.primaryGoal}
-                             onChange={(e) => set('primaryGoal', e.target.value)}
-                             placeholder="e.g. grow revenue without growing ad spend" />
-                    </div>
-                    <div className="field form-grid__full">
-                      <label className="field__label" htmlFor="message">Concerns</label>
-                      <textarea className="textarea" id="message" name="message" rows={3} value={values.message}
-                                onChange={(e) => set('message', e.target.value)}
-                                placeholder="What would you like to fix first?" />
-                    </div>
-                    <div className="field form-grid__full">
-                      <label className="field__label" htmlFor="platformIssues">Issues with Amazon &amp; Walmart</label>
-                      <textarea className="textarea" id="platformIssues" name="platformIssues" rows={3}
-                                value={values.platformIssues} onChange={(e) => set('platformIssues', e.target.value)} />
-                    </div>
-                  </div>
-                )}
-
-                {steps[step] === 'You' && (
-                  <div className="form-grid">
+                  <RevealGroup className="form-grid" stagger={60}>
                     <div className={cls('firstName')}>
                       <label className="field__label" htmlFor="firstName">First name <span className="field__req">(required)</span></label>
                       <input className="input" id="firstName" name="firstName" value={values.firstName}
-                             onChange={(e) => set('firstName', e.target.value)} autoComplete="given-name" />
+                             onChange={(e) => set('firstName', e.target.value)} autoComplete="given-name"
+                             aria-invalid={!!errors.firstName} />
                       {err('firstName')}
                     </div>
+
                     <div className={cls('lastName')}>
                       <label className="field__label" htmlFor="lastName">Last name <span className="field__req">(required)</span></label>
                       <input className="input" id="lastName" name="lastName" value={values.lastName}
-                             onChange={(e) => set('lastName', e.target.value)} autoComplete="family-name" />
+                             onChange={(e) => set('lastName', e.target.value)} autoComplete="family-name"
+                             aria-invalid={!!errors.lastName} />
                       {err('lastName')}
                     </div>
-                    <div className={`${cls('email')} form-grid__full`}>
+
+                    <div className={cls('email')}>
                       <label className="field__label" htmlFor="email">Work email <span className="field__req">(required)</span></label>
                       <input className="input" id="email" name="email" type="email" value={values.email}
-                             onChange={(e) => set('email', e.target.value)} autoComplete="email" />
+                             onChange={(e) => set('email', e.target.value)} autoComplete="email"
+                             aria-invalid={!!errors.email} />
                       {err('email')}
                     </div>
-                    <div className="field form-grid__full">
+
+                    <div className="field">
                       <label className="field__label" htmlFor="phone">Phone <span className="optional">(optional)</span></label>
                       <input className="input" id="phone" name="phone" type="tel" value={values.phone}
                              onChange={(e) => set('phone', e.target.value)} autoComplete="tel" />
                     </div>
+
+                    <div className="field">
+                      <label className="field__label" htmlFor="brandName">Brand name <span className="optional">(optional)</span></label>
+                      <input className="input" id="brandName" name="brandName" value={values.brandName}
+                             onChange={(e) => set('brandName', e.target.value)} autoComplete="organization" />
+                    </div>
+
+                    <div className="field">
+                      <label className="field__label" htmlFor="storeUrl">
+                        {selling ? 'Storefront or website' : 'Website'} <span className="optional">(optional)</span>
+                      </label>
+                      <input className="input" id="storeUrl" name="storeUrl" value={values.storeUrl}
+                             onChange={(e) => set('storeUrl', e.target.value)} placeholder="https://" />
+                    </div>
+
+                    {/* Only meaningful to a brand that is already selling. */}
+                    {selling && (
+                      <div className="field">
+                        <label className="field__label" htmlFor="monthlyRevenueBand">Monthly Amazon revenue <span className="optional">(optional)</span></label>
+                        <select className="select" id="monthlyRevenueBand" name="monthlyRevenueBand"
+                                value={values.monthlyRevenueBand} onChange={(e) => set('monthlyRevenueBand', e.target.value)}>
+                          <option value="">Select a range</option>
+                          {REVENUE.map((r) => <option key={r} value={r}>{r}</option>)}
+                        </select>
+                      </div>
+                    )}
+
+                    {selling && (
+                      <div className="field">
+                        <label className="field__label" htmlFor="skuCountBand">Approximate SKU count <span className="optional">(optional)</span></label>
+                        <select className="select" id="skuCountBand" name="skuCountBand"
+                                value={values.skuCountBand} onChange={(e) => set('skuCountBand', e.target.value)}>
+                          <option value="">Select a range</option>
+                          {SKUS.map((s) => <option key={s} value={s}>{s}</option>)}
+                        </select>
+                      </div>
+                    )}
+
+                    <div className="field form-grid__full">
+                      <label className="field__label" htmlFor="message">
+                        What would you like us to look at first? <span className="optional">(optional)</span>
+                      </label>
+                      <textarea className="textarea" id="message" name="message" rows={4} value={values.message}
+                                onChange={(e) => set('message', e.target.value)}
+                                placeholder="Goals, concerns, or anything going wrong on Amazon or Walmart." />
+                    </div>
+
                     <div className={`${cls('consent')} form-grid__full`}>
                       <label className="choice">
                         <input type="checkbox" name="consent" checked={values.consent}
@@ -364,29 +316,22 @@ export default function GetStarted() {
                       </label>
                       {err('consent')}
                     </div>
-                    <div className="visually-hidden" aria-hidden="true">
-                      <label htmlFor="hp">Company website</label>
-                      <input id="hp" name="hp" tabIndex={-1} autoComplete="off"
-                             value={values.hp} onChange={(e) => set('hp', e.target.value)} />
-                    </div>
+                  </RevealGroup>
+
+                  {status === 'error' && banner && <p className="form-alert"><AlertIcon />{banner}</p>}
+
+                  <div className="wizard__nav">
+                    <button className="btn" type="submit" disabled={status === 'sending'}>
+                      {status === 'sending'
+                        ? <><span className="btn__spinner" aria-hidden="true" /><span>Sending…</span></>
+                        : <>Request my free {values.sellingStatus === 'not_yet_selling' ? 'session' : 'audit'}<ArrowRight /></>}
+                    </button>
                   </div>
-                )}
-
-                {status === 'error' && banner && <p className="form-alert"><AlertIcon />{banner}</p>}
-
-                <div className="wizard__nav">
-                  {step > 0 && (
-                    <button className="btn btn--secondary" type="button" onClick={() => setStep(step - 1)}>Back</button>
-                  )}
-                  <button className="btn" type="button" onClick={next} disabled={status === 'sending'}>
-                    {status === 'sending'
-                      ? <><span className="btn__spinner" aria-hidden="true" /><span>Sending…</span></>
-                      : step === steps.length - 1
-                        ? <>Request my free {selling ? 'audit' : 'session'}<ArrowRight /></>
-                        : <>Continue<ArrowRight /></>}
-                  </button>
-                </div>
-              </div>
+                  <p className="caption wizard__reassure">
+                    No commitment, and we reply within one business day.
+                  </p>
+                </form>
+              </Reveal>
             </div>
 
             <aside className="wizard__value">
